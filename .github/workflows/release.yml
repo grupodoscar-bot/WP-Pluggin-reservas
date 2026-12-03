@@ -1,0 +1,53 @@
+name: Publicar release del plugin
+
+# Se dispara al empujar una etiqueta de versión: git tag v1.0.1 && git push --tags
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Comprobar que la versión del tag y la del plugin coinciden
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PLUGIN=$(grep -m1 "^ \* Version:" reservasdoscar.php | sed 's/.*Version:[[:space:]]*//' | tr -d '\r')
+          echo "Tag: $TAG · Plugin: $PLUGIN"
+          if [ "$TAG" != "$PLUGIN" ]; then
+            echo "::error::La etiqueta ($TAG) no coincide con la cabecera Version del plugin ($PLUGIN)."
+            echo "Sube la versión en reservasdoscar.php antes de etiquetar."
+            exit 1
+          fi
+
+      - name: Validar sintaxis de PHP
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Construir el ZIP
+        run: |
+          # La carpeta de dentro del zip debe llamarse igual que la del plugin,
+          # para que WordPress actualice en sitio y no cree un duplicado.
+          mkdir -p build/reservasdoscar
+          rsync -a ./ build/reservasdoscar \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude 'build' \
+            --exclude '.gitignore' \
+            --exclude '.distignore' \
+            --exclude 'node_modules' \
+            --exclude '*.md'
+          cd build && zip -r ../reservasdoscar.zip reservasdoscar -x '*.DS_Store'
+
+      - name: Publicar la release con el ZIP adjunto
+        uses: softprops/action-gh-release@v2
+        with:
+          files: reservasdoscar.zip
+          generate_release_notes: true

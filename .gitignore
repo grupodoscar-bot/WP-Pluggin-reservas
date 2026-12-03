@@ -1,0 +1,15 @@
+# Dependencias y artefactos de construcción
+node_modules/
+build/
+*.zip
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Traducciones compiladas (se generan al publicar)
+languages/*.mo
